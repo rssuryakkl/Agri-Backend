@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
-# Logging Configuration
+# -------------------- LOGGING CONFIG --------------------
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s %(levelname)-8s %(name)s %(message)s'
@@ -15,17 +16,25 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-# Create uploads folder automatically
+# -------------------- CREATE UPLOADS FOLDER --------------------
+
 os.makedirs("uploads", exist_ok=True)
 
 
 def create_app():
     app = Flask(__name__)
 
-    # Flask Configurations
-    app.config['SECRET_KEY'] = os.getenv("SECRET_KEY", "smartcrop-secret-key")
+    # -------------------- FLASK CONFIG --------------------
 
-    # -------------------- CORS CONFIG --------------------
+    app.config['SECRET_KEY'] = os.getenv(
+        "SECRET_KEY",
+        "smartcrop-secret-key"
+    )
+
+    # ============================================================
+    # CORS CONFIGURATION
+    # ============================================================
+
     CORS(
         app,
         resources={
@@ -33,19 +42,51 @@ def create_app():
                 "origins": [
                     "http://localhost:3000",
                     "http://127.0.0.1:3000",
-                    # Add your deployed frontend URL here later
-                    # "https://your-frontend.onrender.com"
+                    "https://agri-frontend-phi.vercel.app"
                 ],
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization"],
-                "expose_headers": ["Content-Type"],
-                "supports_credentials": False,
-                "max_age": 3600,
+                "methods": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE",
+                    "OPTIONS"
+                ],
+                "allow_headers": [
+                    "Content-Type",
+                    "Authorization"
+                ],
+                "supports_credentials": True
             }
         }
     )
 
-    # -------------------- REGISTER BLUEPRINTS --------------------
+    # ============================================================
+    # MANUAL CORS HEADERS
+    # ============================================================
+
+    @app.after_request
+    def after_request(response):
+        response.headers.add(
+            'Access-Control-Allow-Origin',
+            'https://agri-frontend-phi.vercel.app'
+        )
+
+        response.headers.add(
+            'Access-Control-Allow-Headers',
+            'Content-Type,Authorization'
+        )
+
+        response.headers.add(
+            'Access-Control-Allow-Methods',
+            'GET,POST,PUT,DELETE,OPTIONS'
+        )
+
+        return response
+
+    # ============================================================
+    # REGISTER BLUEPRINTS
+    # ============================================================
+
     try:
         from routes.sensor_routes import sensor_bp
         from routes.crop_health_routes import crop_health_bp
@@ -62,7 +103,10 @@ def create_app():
     except Exception as e:
         logger.error(f"Blueprint registration failed: {e}")
 
-    # -------------------- ROOT ROUTE --------------------
+    # ============================================================
+    # ROOT ROUTE
+    # ============================================================
+
     @app.route('/')
     def home():
         return jsonify({
@@ -70,7 +114,10 @@ def create_app():
             "message": "SmartCrop AI Backend Running Successfully"
         })
 
-    # -------------------- HEALTH CHECK --------------------
+    # ============================================================
+    # HEALTH CHECK
+    # ============================================================
+
     @app.route('/health')
     def health():
         return jsonify({
@@ -78,7 +125,10 @@ def create_app():
             "service": "SmartCrop AI Backend"
         })
 
-    # -------------------- ERROR HANDLERS --------------------
+    # ============================================================
+    # ERROR HANDLERS
+    # ============================================================
+
     @app.errorhandler(401)
     def unauthorized(error):
         return jsonify({
@@ -105,11 +155,18 @@ def create_app():
     return app
 
 
-# Create Flask app instance for Gunicorn
+# ============================================================
+# CREATE APP INSTANCE
+# ============================================================
+
 app = create_app()
 
-# -------------------- MAIN --------------------
+# ============================================================
+# MAIN
+# ============================================================
+
 if __name__ == '__main__':
+
     port = int(os.environ.get("PORT", 5000))
 
     app.run(
